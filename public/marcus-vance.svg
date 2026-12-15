@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 800" fill="none">
+  <defs>
+    <linearGradient id="arena" x1="0" y1="0" x2="640" y2="800" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#29364B"/>
+      <stop offset=".52" stop-color="#111B2A"/>
+      <stop offset="1" stop-color="#090B10"/>
+    </linearGradient>
+    <linearGradient id="jersey" x1="194" y1="415" x2="459" y2="800" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4F86B9"/>
+      <stop offset="1" stop-color="#172B43"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="272" y1="157" x2="390" y2="384" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B87853"/>
+      <stop offset="1" stop-color="#75452F"/>
+    </linearGradient>
+    <radialGradient id="light" cx="0" cy="0" r="1" gradientTransform="matrix(0 303 -390 0 328 0)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7CC4FA" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#7CC4FA" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#arena)" d="M0 0h640v800H0z"/>
+  <path fill="url(#light)" d="M0 0h640v800H0z"/>
+  <path stroke="#7CC4FA" stroke-opacity=".14" stroke-width="2" d="M38 0v800M602 0v800M0 588h640"/>
+  <path stroke="#7CC4FA" stroke-opacity=".12" stroke-width="2" d="M0 675c173-48 454-48 640 0M0 719c173-48 454-48 640 0"/>
+  <circle cx="505" cy="172" r="54" fill="#D58637"/>
+  <path stroke="#F0B66A" stroke-opacity=".75" stroke-width="3" d="M452 172h106m-53-54v108m-37-90c25 22 25 46 0 70m74-70c-25 22-25 46 0 70"/>
+  <path fill="#101722" d="M247 150c6-81 167-102 181 7l-14 54H263l-16-61Z"/>
+  <path fill="url(#skin)" d="M267 191c0-64 25-105 77-105s78 41 78 105v78c0 65-34 105-78 105s-77-40-77-105v-78Z"/>
+  <path fill="#1B2028" d="M270 211c15 16 31 22 50 22 38 0 69-22 94-48l11 29c-4-48-25-91-80-91-41 0-68 25-75 88Z"/>
+  <path stroke="#43291F" stroke-linecap="round" stroke-width="5" d="M295 246h22m42 0h22"/>
+  <path stroke="#492B20" stroke-linecap="round" stroke-width="4" d="M337 258v30m-20 27c13 10 29 10 42 0"/>
+  <path fill="#75452F" d="M306 359h75v90h-75z"/>
+  <path fill="#9A5E3F" d="m306 380 36 42 39-42v74h-75v-74Z" opacity=".8"/>
+  <path fill="url(#jersey)" d="m304 399 37 33 37-33 75 28 81 373H104l81-373 119-28Z"/>
+  <path stroke="#7CC4FA" stroke-opacity=".7" stroke-width="10" d="m304 400 37 33 37-33"/>
+  <path fill="#F8FAFC" fill-opacity=".92" d="M322 507h40v17h-40z"/>
+  <path fill="#F8FAFC" fill-opacity=".92" d="M331 539h22v88h-22z"/>
+  <path fill="#1A2B40" d="m185 427-68 64 29 62 68-66-29-60Zm269 0 68 64-29 62-68-66 29-60Z"/>
+  <path fill="#B87853" d="m139 523 36-16 29 63-34 18-31-65Zm326 0-36-16-29 63 34 18 31-65Z"/>
+  <path fill="#111923" d="m216 738 110-15 16 77H174l42-62Zm193 0-110-15-16 77h168l-42-62Z"/>
+  <path stroke="#7CC4FA" stroke-opacity=".55" stroke-width="3" d="M72 154h70m356 0h70M84 178h42m388 0h42"/>
+</svg>

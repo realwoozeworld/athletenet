@@ -1,26 +1,115 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-theme="light"] {
+  --bg-primary: #ffffff;
+  --bg-surface: #f3f4f6;
+  --bg-subtle: #f3f4f6;
+  --bg-elevated: #ffffff;
+  --border-subtle: rgba(9, 10, 12, 0.09);
+  --text-primary: #090a0c;
+  --text-secondary: #5d626c;
+  --accent: #2574c7;
+  --accent-strong: #2574c7;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(37, 116, 199, 0.1);
+}
+
+[data-theme="dark"],
+.dark {
+  --bg-primary: #090a0c;
+  --bg-surface: #13151a;
+  --bg-subtle: #13151a;
+  --bg-elevated: #13151a;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --accent: #7cc4fa;
+  --accent-strong: #7cc4fa;
+  --accent-contrast: #090a0c;
+  --accent-soft: rgba(124, 196, 250, 0.12);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-primary);
+  --color-foreground: var(--text-primary);
+  --color-surface: var(--bg-surface);
+  --color-border: var(--border-subtle);
+  --color-muted: var(--text-secondary);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-display: var(--font-jakarta), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html,
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-dm-sans), system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .filter-control {
+    width: 100%;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.5rem;
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    outline: none;
+    transition: border-color 150ms ease;
+  }
+
+  .filter-control::placeholder {
+    color: var(--text-secondary);
+    opacity: 1;
+  }
+
+  .filter-control:focus-visible {
+    border-color: var(--accent-strong);
+    outline: 2px solid color-mix(in srgb, var(--accent-strong) 28%, transparent);
+    outline-offset: 1px;
+  }
+
+  .button-primary {
+    background-color: var(--accent-strong);
+    color: var(--accent-contrast);
+    transition: opacity 150ms ease;
+  }
+
+  .button-primary:hover:not(:disabled) {
+    opacity: 0.9;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* 3D Glassmorphic Athlete Pass */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
 }
