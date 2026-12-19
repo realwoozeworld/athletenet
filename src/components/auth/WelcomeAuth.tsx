@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -14,6 +13,95 @@ import type { ProfileRole } from "@/lib/roles";
 
 type AuthMode = "register" | "login";
 
+const COPY = {
+  ka: {
+    headline: "კარიერის მართვის მაღალი სტანდარტი",
+    subtitle: "დაამატე თამაშის ვიდეოები, გაიარე საცდელი გაწვევა და დაუკავშირდი წამყვან სკაუტებს.",
+    register: "რეგისტრაცია",
+    demoLogin: "დემო შესვლა",
+    createAccount: "შექმენი ანგარიში",
+    signIn: "ავტორიზაცია",
+    athlete: "სპორტსმენი",
+    scout: "სკაუტი",
+    club: "კლუბის მენეჯერი",
+    firstName: "სახელი",
+    lastName: "გვარი",
+    position: "პოზიცია",
+    height: "სიმაღლე",
+    passport: "პასპორტი",
+    agencyLeague: "სააგენტო / ლიგა",
+    licenseId: "ლიცენზიის ნომერი",
+    scoutingRegion: "სკაუტინგის რეგიონი",
+    clubName: "კლუბის სახელი",
+    leagueDivision: "ლიგა / დივიზიონი",
+    roleTitle: "თანამდებობა",
+    email: "ელ-ფოსტა",
+    password: "პაროლი",
+    alreadyAccount: "უკვე გაქვს ანგარიში? შესვლა",
+    needAccount: "არ გაქვს ანგარიში? რეგისტრაცია",
+    togglePassword: "პაროლის ხილულობის გადართვა",
+    missingCredentials: "გთხოვთ შეიყვანოთ ელ-ფოსტა და პაროლი.",
+    firstEmail: "გთხოვთ ჯერ შეიყვანოთ ელ-ფოსტა.",
+    resendFailed: "ბმულის გაგზავნა ვერ მოხერხდა.",
+    resent: "დადასტურების ბმული ხელახლა გაიგზავნა.",
+    provisioning: "სკაუტისა და კლუბის ანგარიშებს ადმინისტრატორი ანიჭებს. გთხოვთ, დაუკავშირდეთ თქვენს ორგანიზაციას.",
+    confirmEmail: "გთხოვთ ჯერ დაადასტუროთ ელ-ფოსტა გამოგზავნილი ბმულით.",
+    unexpectedAuth: "ავტორიზაციის დროს მოხდა შეცდომა.",
+    accountCreated: "ანგარიში შეიქმნა! შეამოწმეთ ელ-ფოსტა დადასტურებისთვის, შემდეგ შედით.",
+    resend: "ბმულის თავიდან გაგზავნა",
+    regionPlaceholder: "ევროპა / კავკასია",
+    titlePlaceholder: "გენერალური მენეჯერი / მთავარი მწვრთნელი",
+    athleteDescription: "მოთამაშის პროფილი, ვიდეო ოთახი და სკაუტინგ დოსიე",
+    scoutDescription: "სერტიფიცირებული სკაუტის წვდომა ტალანტებზე",
+    clubDescription: "კლუბის საცდელი გაწვევების და შემადგენლობის მართვა",
+    authError: "შესვლა ვერ მოხერხდა. შეამოწმეთ მონაცემები.",
+    signupError: "ანგარიშის შექმნა ვერ მოხერხდა.",
+  },
+  en: {
+    headline: "YOUR GAME IS YOUR RESUME",
+    subtitle: "Post tagged Film Room possessions, apply to verified club tryouts in one click, and share your official scouting dossier.",
+    register: "Create Account",
+    demoLogin: "Quick Demo Login",
+    createAccount: "Create Account",
+    signIn: "Sign In",
+    athlete: "Athlete",
+    scout: "Scout",
+    club: "Club Manager",
+    firstName: "First Name",
+    lastName: "Last Name",
+    position: "Position",
+    height: "Height",
+    passport: "Passport",
+    agencyLeague: "Agency / League",
+    licenseId: "License ID",
+    scoutingRegion: "Scouting Region",
+    clubName: "Club Name",
+    leagueDivision: "League / Division",
+    roleTitle: "Role / Title",
+    email: "Email",
+    password: "Password",
+    alreadyAccount: "Already have an account? Sign In",
+    needAccount: "Need an account? Create Account",
+    togglePassword: "Toggle password visibility",
+    missingCredentials: "Please enter your email and password.",
+    firstEmail: "Please enter your email first.",
+    resendFailed: "Could not resend verification email.",
+    resent: "Verification link resent to your email.",
+    provisioning: "Scout and club accounts must be provisioned by an administrator. Contact your organization.",
+    confirmEmail: "Please confirm your email address before signing in.",
+    unexpectedAuth: "Unexpected authentication error.",
+    accountCreated: "Account created! Check your inbox to confirm your email, then sign in.",
+    resend: "Resend verification email",
+    regionPlaceholder: "Europe / Caucasus",
+    titlePlaceholder: "GM / Head Coach",
+    athleteDescription: "Player profile, Film Room and scouting dossier",
+    scoutDescription: "Verified scout access to talent & dossiers",
+    clubDescription: "Manage club tryouts, openings & roster",
+    authError: "Could not sign in. Please check your credentials.",
+    signupError: "Could not create account.",
+  },
+} as const;
+
 const hasSupabaseEnv = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -22,6 +110,11 @@ const hasSupabaseEnv = Boolean(
 export function WelcomeAuth() {
   const router = useRouter();
   const { lang } = useTheme();
+  const copy = COPY[lang];
+  const toLocalizedAuthError = (message: string, action: "auth" | "signup") =>
+    /email not confirmed|invalid login credentials|user not found/i.test(message)
+      ? copy.authError
+      : copy[action === "auth" ? "authError" : "signupError"];
   const [mode, setMode] = useState<AuthMode>("register");
   const [role, setRole] = useState<ProfileRole>("athlete");
   const [firstName, setFirstName] = useState("");
@@ -46,11 +139,7 @@ export function WelcomeAuth() {
 
   const handleResendVerification = async () => {
     if (!email.trim()) {
-      setError(
-        isKa
-          ? "გთხოვთ ჯერ შეიყვანოთ ელ-ფოსტა."
-          : "Please enter your email first."
-      );
+      setError(copy.firstEmail);
       return;
     }
     const supabase = getSupabaseClient();
@@ -65,26 +154,16 @@ export function WelcomeAuth() {
         },
       });
       if (resendError) {
-        setError(resendError.message);
+        setError(copy.resendFailed);
         return;
       }
-      setNotice(
-        isKa
-          ? "დადასტურების ბმული ხელახლა გაიგზავნა თქვენს ელ-ფოსტაზე."
-          : "Verification link resent to your email."
-      );
+      setNotice(copy.resent);
     } catch {
-      setError(
-        isKa
-          ? "ბმულის გაგზავნა ვერ მოხერხდა."
-          : "Could not resend verification email."
-      );
+      setError(copy.resendFailed);
     } finally {
       setLoading(false);
     }
   };
-
-  const isKa = lang === "ka";
 
   const enterDemoSession = () => {
     if (typeof window !== "undefined") {
@@ -92,9 +171,9 @@ export function WelcomeAuth() {
         "athletenet-demo-session",
         JSON.stringify({
           name:
-            `${firstName.trim()} ${lastName.trim()}`.trim() || "Marcus Vance",
+            `${firstName.trim()} ${lastName.trim()}`.trim() || "Athlete",
           role,
-          email: email.trim() || "marcus.vance@athletenet.io",
+          email: email.trim(),
         })
       );
     }
@@ -107,11 +186,7 @@ export function WelcomeAuth() {
     setNotice(null);
 
     if (!email.trim() || !password.trim()) {
-      setError(
-        isKa
-          ? "გთხოვთ შეიყვანოთ ელ-ფოსტა და პაროლი."
-          : "Please enter your email and password."
-      );
+      setError(copy.missingCredentials);
       return;
     }
 
@@ -121,11 +196,7 @@ export function WelcomeAuth() {
     }
 
     if (mode === "register" && role !== "athlete") {
-      setNotice(
-        isKa
-          ? "სკაუტისა და კლუბის ანგარიშებს ადმინისტრატორი ანიჭებს. გთხოვთ, დაუკავშირდეთ თქვენს ორგანიზაციას."
-          : "Scout and club accounts must be provisioned by an administrator. Contact your organization."
-      );
+      setNotice(copy.provisioning);
       return;
     }
 
@@ -140,13 +211,10 @@ export function WelcomeAuth() {
         if (signInError) {
           if (signInError.message.toLowerCase().includes("email not confirmed")) {
             setNeedsVerification(true);
-            setError(
-              isKa
-                ? "გთხოვთ ჯერ დაადასტუროთ ელ-ფოსტა გამოგზავნილი ბმულით."
-                : "Please confirm your email address before signing in."
-            );
+            setError(copy.confirmEmail);
+            setNotice(copy.confirmEmail);
           } else {
-            setError(signInError.message);
+            setError(toLocalizedAuthError(signInError.message, "auth"));
           }
           return;
         }
@@ -165,7 +233,7 @@ export function WelcomeAuth() {
           },
         });
         if (signUpError) {
-          setError(signUpError.message);
+          setError(toLocalizedAuthError(signUpError.message, "signup"));
           return;
         }
         if (data.session) {
@@ -173,20 +241,12 @@ export function WelcomeAuth() {
           router.push("/app");
         } else {
           setNeedsVerification(true);
-          setNotice(
-            isKa
-              ? "ანგარიში შეიქმნა! შეამოწმეთ ელ-ფოსტა დადასტურებისთვის, შემდეგ შედით."
-              : "Account created! Check your inbox to confirm your email, then sign in."
-          );
+          setNotice(copy.accountCreated);
           setMode("login");
         }
       }
     } catch {
-      setError(
-        isKa
-          ? "ავტორიზაციის დროს მოხდა შეცდომა."
-          : "Unexpected authentication error."
-      );
+      setError(copy.unexpectedAuth);
     } finally {
       setLoading(false);
     }
@@ -195,42 +255,35 @@ export function WelcomeAuth() {
   return (
     <div className="flex min-h-screen lg:h-dvh w-full flex-col lg:flex-row overflow-hidden bg-[var(--bg-primary)]">
       {/* Left Panel (60% width on desktop): 100vh Dark Basketball Court Backdrop */}
-      <section className="relative flex min-h-[380px] w-full flex-col items-center justify-center overflow-hidden bg-[#090B10] px-6 py-12 text-center text-[#F8FAFC] lg:h-dvh lg:w-[60%] lg:px-14">
-        {/* Basketball Court Vector Backdrop + #090B10/75 Vignette */}
-        <div className="pointer-events-none absolute inset-0">
-          <Image
-            src="/court-action.svg"
-            alt=""
-            fill
-            priority
-            sizes="(max-width: 1024px) 100vw, 60vw"
-            className="object-cover opacity-80"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#090B10]/85 via-[#090B10]/65 to-[#090B10]/45" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#090B10]/55 via-transparent to-[#090B10]/35" />
-        </div>
+      <section className="relative flex min-h-[380px] w-full flex-col items-center justify-center overflow-hidden bg-[#090A0C] px-6 py-12 text-center text-[#F8FAFC] lg:h-dvh lg:w-[60%] lg:px-14">
+        {/* Optional fallback: use /basketball-bg.gif with an <img> tag if preferred. */}
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="absolute inset-0 h-full w-full object-cover"
+        >
+          <source src="/basketball-bg.mp4" type="video/mp4" />
+        </video>
+        <div className="absolute inset-0 bg-[#090A0C]/75" />
 
         {/* Centered Emblem, Wordmark, Headline & Actions */}
         <div className="relative z-10 flex max-w-xl flex-col items-center space-y-6">
-          <Image
-            src="/athletenet-logo-dark.jpg"
-            alt="AthleteNet"
-            width={260}
-            height={146}
-            className="h-24 w-auto rounded-xl object-contain"
-            priority
-          />
+          <div className="flex items-center gap-3 text-white">
+            <svg viewBox="0 0 40 40" aria-hidden="true" className="h-11 w-11 text-[#7CC4FA]">
+              <circle cx="20" cy="20" r="13" fill="none" stroke="currentColor" strokeWidth="2" />
+              <path d="M7 20h26M20 7c5 7 5 19 0 26M20 7c-5 7-5 19 0 26M8 14c7 2 17 2 24 0M8 26c7-2 17-2 24 0" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            <span className="font-display text-2xl font-extrabold tracking-tight">AthleteNet</span>
+          </div>
 
           <h1 className="font-display text-3xl font-extrabold uppercase leading-[1.12] tracking-tight text-white sm:text-5xl">
-            {isKa
-              ? "კარიერის / მართვის მაღალი წნეხი"
-              : "YOUR GAME IS YOUR RESUME"}
+            {copy.headline}
           </h1>
 
           <p className="max-w-md text-sm leading-relaxed text-[#94A3B8] sm:text-base">
-            {isKa
-              ? "გამოაქვეყნე თამაშის ჰაილაითები, გაიარე ტრაიუტები 1-კლიკით და დაუკავშირდი ევროპის წამყვან სკაუტებს."
-              : "Post tagged Film Room possessions, apply to verified club tryouts in one click, and share your official scouting dossier."}
+            {copy.subtitle}
           </p>
 
           <div className="flex flex-col items-center gap-3 pt-2">
@@ -239,7 +292,7 @@ export function WelcomeAuth() {
               onClick={() => setMode("register")}
               className="button-primary rounded-xl px-8 py-3 font-display text-sm font-bold"
             >
-              {isKa ? "რეგისტრაცია" : "Create Account"}
+              {copy.register}
             </button>
 
             <button
@@ -247,9 +300,7 @@ export function WelcomeAuth() {
               onClick={enterDemoSession}
               className="text-xs font-medium text-[#94A3B8] underline underline-offset-4 transition hover:text-white"
             >
-              {isKa
-                ? "სისტემაში შესვლა / Quick Demo Login"
-                : "Quick Demo Login"}
+              {copy.demoLogin}
             </button>
           </div>
         </div>
@@ -264,27 +315,15 @@ export function WelcomeAuth() {
         <div className="mx-auto w-full max-w-sm space-y-6">
           <div className="text-center">
             <h2 className="font-display text-2xl font-extrabold tracking-tight">
-              {mode === "register"
-                ? isKa
-                  ? "შექმენი ანგარიში"
-                  : "Create Account"
-                : isKa
-                  ? "ავტორიზაცია"
-                  : "Sign In"}
+              {mode === "register" ? copy.createAccount : copy.signIn}
             </h2>
             {mode === "register" && (
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 {role === "athlete"
-                  ? isKa
-                    ? "მოთამაშის პროფილი, Film Room და სკაუტინგ დოსიე"
-                    : "Player profile, Film Room & scouting dossier"
+                  ? copy.athleteDescription
                   : role === "scout"
-                    ? isKa
-                      ? "სერტიფიცირებული სკაუტის წვდომა ტალანტებზე"
-                      : "Verified scout access to talent & dossiers"
-                    : isKa
-                      ? "კლუბის ტრაიუტებისა და შემადგენლობის მართვა"
-                      : "Manage club tryouts, openings & roster"}
+                    ? copy.scoutDescription
+                    : copy.clubDescription}
               </p>
             )}
           </div>
@@ -294,9 +333,9 @@ export function WelcomeAuth() {
             <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1">
               {(
                 [
-                  { id: "athlete", label: "Athlete" },
-                  { id: "scout", label: "Scout" },
-                  { id: "club", label: "Club Manager" },
+                  { id: "athlete", label: copy.athlete },
+                  { id: "scout", label: copy.scout },
+                  { id: "club", label: copy.club },
                 ] as const
               ).map((item) => (
                   <button
@@ -334,9 +373,7 @@ export function WelcomeAuth() {
                   disabled={loading}
                   className="self-start text-[11px] font-bold underline underline-offset-2 hover:opacity-80 disabled:opacity-50"
                 >
-                  {isKa
-                    ? "ბმულის თავიდან გაგზავნა"
-                    : "Resend verification email"}
+                  {copy.resend}
                 </button>
               )}
             </div>
@@ -350,7 +387,7 @@ export function WelcomeAuth() {
                     htmlFor="firstName"
                     className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                   >
-                    {isKa ? "სახელი" : "First Name"}
+                    {copy.firstName}
                   </label>
                   <input
                     id="firstName"
@@ -358,7 +395,7 @@ export function WelcomeAuth() {
                     required
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder={isKa ? "სახელი" : "First Name"}
+                    placeholder={copy.firstName}
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
                   />
                 </div>
@@ -367,7 +404,7 @@ export function WelcomeAuth() {
                     htmlFor="lastName"
                     className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                   >
-                    {isKa ? "გვარი" : "Last Name"}
+                    {copy.lastName}
                   </label>
                   <input
                     id="lastName"
@@ -375,7 +412,7 @@ export function WelcomeAuth() {
                     required
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder={isKa ? "გვარი" : "Last Name"}
+                    placeholder={copy.lastName}
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
                   />
                 </div>
@@ -390,7 +427,7 @@ export function WelcomeAuth() {
                     htmlFor="position"
                     className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                   >
-                    {isKa ? "პოზიცია" : "Position"}
+                    {copy.position}
                   </label>
                   <select
                     id="position"
@@ -410,7 +447,7 @@ export function WelcomeAuth() {
                     htmlFor="heightCm"
                     className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                   >
-                    {isKa ? "სიმაღლე" : "Height"}
+                    {copy.height}
                   </label>
                   <input
                     id="heightCm"
@@ -426,7 +463,7 @@ export function WelcomeAuth() {
                     htmlFor="passport"
                     className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                   >
-                    {isKa ? "პასპორტი" : "Passport"}
+                    {copy.passport}
                   </label>
                   <input
                     id="passport"
@@ -448,7 +485,7 @@ export function WelcomeAuth() {
                       htmlFor="agency"
                       className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                     >
-                      {isKa ? "სააგენტო / ლიგა" : "Agency / League"}
+                      {copy.agencyLeague}
                     </label>
                     <input
                       id="agency"
@@ -464,7 +501,7 @@ export function WelcomeAuth() {
                       htmlFor="licenseId"
                       className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                     >
-                      {isKa ? "ლიცენზიის ID" : "License ID"}
+                      {copy.licenseId}
                     </label>
                     <input
                       id="licenseId"
@@ -481,14 +518,14 @@ export function WelcomeAuth() {
                     htmlFor="region"
                     className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                   >
-                    {isKa ? "რეგიონი" : "Scouting Region"}
+                    {copy.scoutingRegion}
                   </label>
                   <input
                     id="region"
                     type="text"
                     value={region}
                     onChange={(e) => setRegion(e.target.value)}
-                    placeholder={isKa ? "ევროპა / კავკასია" : "Europe / Caucasus"}
+                    placeholder={copy.regionPlaceholder}
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
                   />
                 </div>
@@ -503,7 +540,7 @@ export function WelcomeAuth() {
                       htmlFor="clubName"
                       className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                     >
-                      {isKa ? "კლუბის სახელი" : "Club Name"}
+                      {copy.clubName}
                     </label>
                     <input
                       id="clubName"
@@ -519,7 +556,7 @@ export function WelcomeAuth() {
                       htmlFor="league"
                       className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                     >
-                      {isKa ? "ლიგა / დივიზიონი" : "League / Division"}
+                      {copy.leagueDivision}
                     </label>
                     <input
                       id="league"
@@ -536,16 +573,14 @@ export function WelcomeAuth() {
                     htmlFor="clubTitle"
                     className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
                   >
-                    {isKa ? "თანამდებობა" : "Role / Title"}
+                    {copy.roleTitle}
                   </label>
                   <input
                     id="clubTitle"
                     type="text"
                     value={clubTitle}
                     onChange={(e) => setClubTitle(e.target.value)}
-                    placeholder={
-                      isKa ? "გენ. მენეჯერი / მთავარი მწვრთნელი" : "GM / Head Coach"
-                    }
+                    placeholder={copy.titlePlaceholder}
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
                   />
                 </div>
@@ -557,7 +592,7 @@ export function WelcomeAuth() {
                 htmlFor="email"
                 className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
               >
-                {isKa ? "ელ-ფოსტა" : "Email"}
+                {copy.email}
               </label>
               <input
                 id="email"
@@ -575,7 +610,7 @@ export function WelcomeAuth() {
                 htmlFor="password"
                 className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
               >
-                {isKa ? "პაროლი" : "Password"}
+                {copy.password}
               </label>
               <div className="relative">
                 <input
@@ -591,7 +626,7 @@ export function WelcomeAuth() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label="Toggle password visibility"
+                  aria-label={copy.togglePassword}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
                   {showPassword ? (
@@ -611,12 +646,8 @@ export function WelcomeAuth() {
               {loading
                 ? "..."
                 : mode === "register"
-                  ? isKa
-                    ? "რეგისტრაცია"
-                    : "Create Account"
-                  : isKa
-                    ? "შესვლა"
-                    : "Sign In"}
+                  ? copy.register
+                  : copy.signIn}
             </button>
           </form>
 
@@ -629,13 +660,7 @@ export function WelcomeAuth() {
               }}
               className="text-xs font-semibold text-[var(--accent-strong)] hover:underline"
             >
-              {mode === "register"
-                ? isKa
-                  ? "უკვე გაქვს ანგარიში? შესვლა"
-                  : "Already have an account? Sign In"
-                : isKa
-                  ? "არ გაქვს ანგარიში? რეგისტრაცია"
-                  : "Need an account? Create Account"}
+              {mode === "register" ? copy.alreadyAccount : copy.needAccount}
             </button>
           </div>
         </div>
