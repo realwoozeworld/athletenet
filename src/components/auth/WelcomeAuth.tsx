@@ -28,10 +28,61 @@ export function WelcomeAuth() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Role-specific fields
+  const [position, setPosition] = useState("SF");
+  const [heightCm, setHeightCm] = useState("");
+  const [passport, setPassport] = useState("");
+  const [agency, setAgency] = useState("");
+  const [licenseId, setLicenseId] = useState("");
+  const [region, setRegion] = useState("");
+  const [clubName, setClubName] = useState("");
+  const [league, setLeague] = useState("");
+  const [clubTitle, setClubTitle] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
+
+  const handleResendVerification = async () => {
+    if (!email.trim()) {
+      setError(
+        isKa
+          ? "გთხოვთ ჯერ შეიყვანოთ ელ-ფოსტა."
+          : "Please enter your email first."
+      );
+      return;
+    }
+    const supabase = getSupabaseClient();
+    setLoading(true);
+    setError(null);
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (resendError) {
+        setError(resendError.message);
+        return;
+      }
+      setNotice(
+        isKa
+          ? "დადასტურების ბმული ხელახლა გაიგზავნა თქვენს ელ-ფოსტაზე."
+          : "Verification link resent to your email."
+      );
+    } catch {
+      setError(
+        isKa
+          ? "ბმულის გაგზავნა ვერ მოხერხდა."
+          : "Could not resend verification email."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const isKa = lang === "ka";
 
@@ -87,7 +138,16 @@ export function WelcomeAuth() {
           password,
         });
         if (signInError) {
-          setError(signInError.message);
+          if (signInError.message.toLowerCase().includes("email not confirmed")) {
+            setNeedsVerification(true);
+            setError(
+              isKa
+                ? "გთხოვთ ჯერ დაადასტუროთ ელ-ფოსტა გამოგზავნილი ბმულით."
+                : "Please confirm your email address before signing in."
+            );
+          } else {
+            setError(signInError.message);
+          }
           return;
         }
         window.localStorage.removeItem("athletenet-demo-session");
@@ -98,6 +158,7 @@ export function WelcomeAuth() {
           email: email.trim(),
           password,
           options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
             data: {
               full_name: fullName || "Marcus Vance",
             },
@@ -111,6 +172,7 @@ export function WelcomeAuth() {
           window.localStorage.removeItem("athletenet-demo-session");
           router.push("/app");
         } else {
+          setNeedsVerification(true);
           setNotice(
             isKa
               ? "ანგარიში შეიქმნა! შეამოწმეთ ელ-ფოსტა დადასტურებისთვის, შემდეგ შედით."
@@ -150,31 +212,14 @@ export function WelcomeAuth() {
 
         {/* Centered Emblem, Wordmark, Headline & Actions */}
         <div className="relative z-10 flex max-w-xl flex-col items-center space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center text-white">
-              <svg
-                viewBox="0 0 40 40"
-                fill="none"
-                aria-hidden="true"
-                className="h-10 w-10"
-              >
-                <path
-                  d="M20 3 35 12v16L20 37 5 28V12L20 3Z"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                />
-                <path
-                  d="m20 3 4.5 10.3L35 12M5 12l10.5 1.3L20 3m0 34-4.5-10.3L5 28m30 0-10.5-1.3L20 37m-4.5-23.7L10 22l5.5 2.7L20 37m4.5-23.7L30 22l-5.5 2.7L20 37M5 12l5 10m20 0 5-10"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-            <span className="font-display text-2xl font-extrabold tracking-tight text-white">
-              Athlete<span className="text-[#7CC4FA]">Net</span>
-            </span>
-          </div>
+          <Image
+            src="/athletenet-logo-dark.jpg"
+            alt="AthleteNet"
+            width={260}
+            height={146}
+            className="h-24 w-auto rounded-xl object-contain"
+            priority
+          />
 
           <h1 className="font-display text-3xl font-extrabold uppercase leading-[1.12] tracking-tight text-white sm:text-5xl">
             {isKa
@@ -227,6 +272,21 @@ export function WelcomeAuth() {
                   ? "ავტორიზაცია"
                   : "Sign In"}
             </h2>
+            {mode === "register" && (
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                {role === "athlete"
+                  ? isKa
+                    ? "მოთამაშის პროფილი, Film Room და სკაუტინგ დოსიე"
+                    : "Player profile, Film Room & scouting dossier"
+                  : role === "scout"
+                    ? isKa
+                      ? "სერტიფიცირებული სკაუტის წვდომა ტალანტებზე"
+                      : "Verified scout access to talent & dossiers"
+                    : isKa
+                      ? "კლუბის ტრაიუტებისა და შემადგენლობის მართვა"
+                      : "Manage club tryouts, openings & roster"}
+              </p>
+            )}
           </div>
 
           {/* 3-Tab Role Segmented Control */}
@@ -262,9 +322,23 @@ export function WelcomeAuth() {
           )}
 
           {notice && (
-            <div className="flex items-start gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent-strong)]">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{notice}</span>
+            <div className="flex flex-col gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent-strong)]">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{notice}</span>
+              </div>
+              {needsVerification && (
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={loading}
+                  className="self-start text-[11px] font-bold underline underline-offset-2 hover:opacity-80 disabled:opacity-50"
+                >
+                  {isKa
+                    ? "ბმულის თავიდან გაგზავნა"
+                    : "Resend verification email"}
+                </button>
+              )}
             </div>
           )}
 
@@ -302,6 +376,176 @@ export function WelcomeAuth() {
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     placeholder={isKa ? "გვარი" : "Last Name"}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Role-Specific Registration Fields */}
+            {mode === "register" && role === "athlete" && (
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="position"
+                    className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    {isKa ? "პოზიცია" : "Position"}
+                  </label>
+                  <select
+                    id="position"
+                    value={position}
+                    onChange={(e) => setPosition(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
+                  >
+                    <option value="PG">PG</option>
+                    <option value="SG">SG</option>
+                    <option value="SF">SF</option>
+                    <option value="PF">PF</option>
+                    <option value="C">C</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="heightCm"
+                    className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    {isKa ? "სიმაღლე" : "Height"}
+                  </label>
+                  <input
+                    id="heightCm"
+                    type="number"
+                    value={heightCm}
+                    onChange={(e) => setHeightCm(e.target.value)}
+                    placeholder="205 cm"
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="passport"
+                    className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    {isKa ? "პასპორტი" : "Passport"}
+                  </label>
+                  <input
+                    id="passport"
+                    type="text"
+                    value={passport}
+                    onChange={(e) => setPassport(e.target.value)}
+                    placeholder="GE / EU"
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
+                  />
+                </div>
+              </div>
+            )}
+
+            {mode === "register" && role === "scout" && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="agency"
+                      className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      {isKa ? "სააგენტო / ლიგა" : "Agency / League"}
+                    </label>
+                    <input
+                      id="agency"
+                      type="text"
+                      value={agency}
+                      onChange={(e) => setAgency(e.target.value)}
+                      placeholder="EuroLeague"
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="licenseId"
+                      className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      {isKa ? "ლიცენზიის ID" : "License ID"}
+                    </label>
+                    <input
+                      id="licenseId"
+                      type="text"
+                      value={licenseId}
+                      onChange={(e) => setLicenseId(e.target.value)}
+                      placeholder="FIBA-SC-4092"
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="region"
+                    className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    {isKa ? "რეგიონი" : "Scouting Region"}
+                  </label>
+                  <input
+                    id="region"
+                    type="text"
+                    value={region}
+                    onChange={(e) => setRegion(e.target.value)}
+                    placeholder={isKa ? "ევროპა / კავკასია" : "Europe / Caucasus"}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
+                  />
+                </div>
+              </div>
+            )}
+
+            {mode === "register" && role === "club" && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="clubName"
+                      className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      {isKa ? "კლუბის სახელი" : "Club Name"}
+                    </label>
+                    <input
+                      id="clubName"
+                      type="text"
+                      value={clubName}
+                      onChange={(e) => setClubName(e.target.value)}
+                      placeholder="BC Hamburg"
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="league"
+                      className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+                    >
+                      {isKa ? "ლიგა / დივიზიონი" : "League / Division"}
+                    </label>
+                    <input
+                      id="league"
+                      type="text"
+                      value={league}
+                      onChange={(e) => setLeague(e.target.value)}
+                      placeholder="Pro B Germany"
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="clubTitle"
+                    className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    {isKa ? "თანამდებობა" : "Role / Title"}
+                  </label>
+                  <input
+                    id="clubTitle"
+                    type="text"
+                    value={clubTitle}
+                    onChange={(e) => setClubTitle(e.target.value)}
+                    placeholder={
+                      isKa ? "გენ. მენეჯერი / მთავარი მწვრთნელი" : "GM / Head Coach"
+                    }
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--accent-strong)]"
                   />
                 </div>

@@ -459,11 +459,132 @@ function AthleteWorkspacePage({
   roleError: string | null;
 }) {
   const router = useRouter();
-  const { lang } = useTheme();
+  const { lang, theme } = useTheme();
   const isKa = lang === "ka";
 
   const [activeTab, setActiveTab] = useState<TabId>("feed");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Editable Dossier state
+  const [dossierName, setDossierName] = useState("Marcus Vance");
+  const [dossierPosition, setDossierPosition] = useState("Small Forward");
+  const [dossierClub, setDossierClub] = useState("BC Hamburg Tigers");
+  const [dossierStatus, setDossierStatus] = useState("OPEN TO CONTRACT OFFERS");
+  const [dossierHeight, setDossierHeight] = useState("205 cm (6'9\")");
+  const [dossierWeight, setDossierWeight] = useState("98 kg (216 lbs)");
+  const [dossierWingspan, setDossierWingspan] = useState("215 cm (7'1\")");
+  const [dossierPassport, setDossierPassport] = useState("EU (Latvia) / USA");
+  const [dossierPhoto, setDossierPhoto] = useState("");
+  const [dossierStats, setDossierStats] = useState({
+    ppg: "21.4",
+    rpg: "8.7",
+    apg: "3.2",
+    spg: "1.8",
+    fg: "54.2%",
+  });
+  const [careerHistory, setCareerHistory] = useState([
+    {
+      years: "2024–2026",
+      team: "BC Hamburg Tigers",
+      league: "Pro B Germany",
+      stats: "21.4 PPG, 8.7 RPG",
+    },
+    {
+      years: "2023–2024",
+      team: "Virginia Tech",
+      league: "NCAA D1",
+      stats: "14.8 PPG, 6.2 RPG",
+    },
+  ]);
+  const [editDossierOpen, setEditDossierOpen] = useState(false);
+  const [extractingStats, setExtractingStats] = useState(false);
+  const [extractNotice, setExtractNotice] = useState<string | null>(null);
+
+  const handleExtractStatsFromPhoto = async (
+    file: File | undefined | null
+  ) => {
+    if (!file) return;
+    setExtractingStats(true);
+    setExtractNotice(null);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || "");
+          resolve(result.includes(",") ? result.split(",")[1] : result);
+        };
+        reader.onerror = () => reject(new Error("Could not read file."));
+        reader.readAsDataURL(file);
+      });
+
+      const res = await fetch("/api/extract-stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageBase64: base64,
+          mimeType: file.type || "image/png",
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        data?: {
+          ppg?: string;
+          rpg?: string;
+          apg?: string;
+          spg?: string;
+          fg?: string;
+          teams?: {
+            years?: string;
+            team?: string;
+            league?: string;
+            stats?: string;
+          }[];
+        };
+      };
+
+      if (!res.ok || !json.data) {
+        setExtractNotice(
+          json.error ??
+            (isKa
+              ? "სტატისტიკის ამოცნობა ვერ მოხერხდა."
+              : "Could not extract stats from image.")
+        );
+        return;
+      }
+
+      setDossierStats((prev) => ({
+        ppg: json.data?.ppg ?? prev.ppg,
+        rpg: json.data?.rpg ?? prev.rpg,
+        apg: json.data?.apg ?? prev.apg,
+        spg: json.data?.spg ?? prev.spg,
+        fg: json.data?.fg ?? prev.fg,
+      }));
+      if (Array.isArray(json.data.teams) && json.data.teams.length > 0) {
+        setCareerHistory(
+          json.data.teams.map((t) => ({
+            years: t.years ?? "—",
+            team: t.team ?? "Club",
+            league: t.league ?? "League",
+            stats: t.stats ?? "",
+          }))
+        );
+      }
+      setExtractNotice(
+        isKa
+          ? "სტატისტიკა და გუნდები წარმატებით ამოიწერა ფოტოდან!"
+          : "Stats & career history extracted from photo!"
+      );
+    } catch {
+      setExtractNotice(
+        isKa
+          ? "ფოტოს დამუშავების შეცდომა."
+          : "Error processing uploaded image."
+      );
+    } finally {
+      setExtractingStats(false);
+    }
+  };
 
   // Feed & Film Room state
   const [posts, setPosts] = useState<FeedPost[]>(INITIAL_POSTS);
@@ -856,31 +977,20 @@ function AthleteWorkspacePage({
             <button
               type="button"
               onClick={() => setActiveTab("feed")}
-              className="flex items-center gap-2.5"
+              className="flex items-center"
             >
-              <div className="flex h-8 w-8 items-center justify-center text-[var(--text-primary)]">
-                <svg
-                  viewBox="0 0 40 40"
-                  fill="none"
-                  aria-hidden="true"
-                  className="h-7 w-7"
-                >
-                  <path
-                    d="M20 3 35 12v16L20 37 5 28V12L20 3Z"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                  />
-                  <path
-                    d="m20 3 4.5 10.3L35 12M5 12l10.5 1.3L20 3m0 34-4.5-10.3L5 28m30 0-10.5-1.3L20 37m-4.5-23.7L10 22l5.5 2.7L20 37m4.5-23.7L30 22l-5.5 2.7L20 37"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-              <span className="font-display text-base font-extrabold tracking-tight">
-                AthleteNet
-              </span>
+              <Image
+                src={
+                  theme === "dark"
+                    ? "/athletenet-logo-dark.jpg"
+                    : "/athletenet-logo-light.jpg"
+                }
+                alt="AthleteNet"
+                width={112}
+                height={63}
+                className="h-10 w-auto rounded-md object-contain"
+                priority
+              />
             </button>
 
             <div className="relative hidden w-60 sm:block">
@@ -897,17 +1007,6 @@ function AthleteWorkspacePage({
 
           <div className="flex items-center gap-4">
             <nav className="hidden lg:flex items-center gap-5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-              <button
-                type="button"
-                onClick={() => setActiveTab("network")}
-                className={`rounded-md px-2 py-1 transition hover:text-[var(--text-primary)] ${
-                  activeTab === "network"
-                    ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                    : ""
-                }`}
-              >
-                SCOUT TALENT
-              </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("dossier")}
@@ -1687,64 +1786,84 @@ function AthleteWorkspacePage({
 
           {/* VIEW 5: PRO ATHLETE SCOUTING DOSSIER */}
           {activeTab === "dossier" && (
-            <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--border-subtle)] p-px text-[var(--text-primary)]">
-              <div className="grid grid-cols-1 gap-px bg-[var(--border-subtle)] lg:grid-cols-12">
+            <div className="space-y-4">
+              {/* Top 3-Column Balanced Grid */}
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
                 {/* Left Column: Portrait, Status, 2x2 Biometrics, Actions */}
-                <div className="flex flex-col justify-between bg-[var(--bg-surface)] p-5 lg:col-span-4">
-                  <div>
-                    <div className="relative flex h-72 items-end overflow-hidden border border-[var(--border-subtle)] bg-gradient-to-b from-[var(--bg-elevated)] to-[var(--bg-primary)] p-5">
-                      <Image
-                        src="/marcus-vance.svg"
-                        alt="Marcus Vance, professional basketball player"
-                        fill
-                        sizes="(max-width: 1024px) 100vw, 360px"
-                        className="object-cover opacity-90"
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-4">
+                  <div className="relative flex h-64 items-end overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-gradient-to-br from-[#182235] via-[#11141D] to-[#090B10] p-5">
+                    {dossierPhoto ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={dossierPhoto}
+                        alt={dossierName}
+                        className="absolute inset-0 h-full w-full object-cover object-top"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#090B10] via-[#090B10]/25 to-transparent" />
-                      <div className="absolute right-4 top-4 flex h-16 w-16 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-display text-xl font-extrabold text-[var(--accent-strong)]">
-                        MV
-                      </div>
-                      <div className="relative z-10">
-                        <span className="inline-block rounded-md border border-[var(--accent-strong)] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--accent-strong)]">
-                          OPEN TO CONTRACT OFFERS
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[radial-gradient(circle_at_top,rgba(124,196,250,0.16),transparent_60%)]"
+                      >
+                        <span className="font-display text-7xl font-black tracking-tighter text-white/10 select-none">
+                          {dossierName
+                            .split(" ")
+                            .map((w) => w[0])
+                            .join("")
+                            .slice(0, 2)
+                            .toUpperCase()}
                         </span>
-                        <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                          MARCUS VANCE
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          Small Forward / BC Hamburg Tigers
-                        </p>
                       </div>
-                    </div>
-
-                    {/* 2x2 Biometrics Grid */}
-                    <div className="mt-4 grid grid-cols-2 gap-2.5">
-                      {[
-                        { label: "HEIGHT", val: "205 cm (6'9\")" },
-                        { label: "WEIGHT", val: "98 kg (216 lbs)" },
-                        { label: "WINGSPAN", val: "215 cm (7'1\")" },
-                        { label: "PASSPORT", val: "EU (Latvia) / USA" },
-                      ].map((bio) => (
-                        <div
-                          key={bio.label}
-                          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#090B10] via-[#090B10]/35 to-transparent" />
+                    <div className="relative z-10 w-full">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-block rounded-md border border-[#7CC4FA]/50 bg-[#7CC4FA]/15 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#7CC4FA]">
+                          {dossierStatus}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setEditDossierOpen(true)}
+                          className="rounded-md border border-white/20 bg-black/40 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm transition hover:border-[#7CC4FA]"
                         >
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                            {bio.label}
-                          </p>
-                          <p className="tabular-nums mt-1 font-display text-xs font-bold text-[var(--text-primary)]">
-                            {bio.val}
-                          </p>
-                        </div>
-                      ))}
+                          {isKa ? "რედაქტირება" : "EDIT"}
+                        </button>
+                      </div>
+                      <h2 className="mt-2.5 font-display text-2xl font-extrabold tracking-tight text-white">
+                        {dossierName.toUpperCase()}
+                      </h2>
+                      <p className="text-xs text-[#CBD5E1]">
+                        {dossierPosition} · {dossierClub}
+                      </p>
                     </div>
                   </div>
 
-                  <div className="mt-5 space-y-2.5">
+                  {/* 2x2 Biometrics Grid */}
+                  <div className="mt-4 grid grid-cols-2 gap-2.5">
+                    {[
+                      { label: "HEIGHT", val: dossierHeight },
+                      { label: "WEIGHT", val: dossierWeight },
+                      { label: "WINGSPAN", val: dossierWingspan },
+                      { label: "PASSPORT", val: dossierPassport },
+                    ].map((bio) => (
+                      <div
+                        key={bio.label}
+                        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3"
+                      >
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                          {bio.label}
+                        </p>
+                        <p className="tabular-nums mt-1 font-display text-xs font-bold text-[var(--text-primary)]">
+                          {bio.val}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setActiveTab("messages")}
-                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-2.5 font-display text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] transition hover:border-[var(--accent-strong)]"
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] py-2.5 font-display text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] transition hover:border-[var(--accent-strong)]"
                     >
                       CONTACT AGENT
                     </button>
@@ -1759,28 +1878,28 @@ function AthleteWorkspacePage({
                   </div>
                 </div>
 
-                {/* Middle Column: Season Telemetry & 5-Axis SVG Radar Chart */}
-                <div className="space-y-px bg-white/10 lg:col-span-4">
-                  <div className="bg-[var(--bg-surface)] p-5">
+                {/* Middle Column: Season Telemetry (5-col row) & Radar Chart */}
+                <div className="flex flex-col gap-4 lg:col-span-4">
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                      SEASON TELEMETRY (2025/26 / PRO B GERMANY)
+                      SEASON TELEMETRY (2025/26)
                     </p>
-                    <div className="mt-4 grid grid-cols-3 gap-2.5">
+                    <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
                       {[
-                        { label: "PPG", val: "21.4" },
-                        { label: "RPG", val: "8.7" },
-                        { label: "APG", val: "3.2" },
-                        { label: "SPG", val: "1.8" },
-                        { label: "FG%", val: "54.2%" },
+                        { label: "PPG", val: dossierStats.ppg },
+                        { label: "RPG", val: dossierStats.rpg },
+                        { label: "APG", val: dossierStats.apg },
+                        { label: "SPG", val: dossierStats.spg },
+                        { label: "FG%", val: dossierStats.fg },
                       ].map((stat) => (
                         <div
                           key={stat.label}
-                          className="border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-center"
+                          className="min-w-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1 py-2.5 text-center"
                         >
-                          <p className="tabular-nums font-display text-xl font-extrabold text-[var(--accent-strong)]">
+                          <p className="tabular-nums whitespace-nowrap font-display text-xs font-extrabold text-[var(--accent-strong)] xl:text-sm">
                             {stat.val}
                           </p>
-                          <p className="text-[10px] font-bold text-[var(--text-secondary)]">
+                          <p className="mt-0.5 text-[10px] font-bold text-[var(--text-secondary)]">
                             {stat.label}
                           </p>
                         </div>
@@ -1788,9 +1907,9 @@ function AthleteWorkspacePage({
                     </div>
                   </div>
 
-                  <div className="bg-[var(--bg-surface)] p-5">
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                      ATHLETICISM / DEFENSE EFFICIENCY IQ
+                      ATHLETICISM · DEFENSE EFFICIENCY IQ
                     </p>
                     <div className="mt-2">
                       <ScoutingRadarChart />
@@ -1798,24 +1917,24 @@ function AthleteWorkspacePage({
                   </div>
                 </div>
 
-                {/* Right Column: 3D Glassmorphic Athlete Pass & Career Timeline */}
-                <div className="space-y-px bg-white/10 lg:col-span-4">
-                  {/* Interactive 3D Athlete Pass */}
+                {/* Right Column: 3D Athlete Pass & Career Timeline */}
+                <div className="flex flex-col gap-4 lg:col-span-4">
+                  {/* Interactive 3D Athlete Pass (no overlapping text/QR) */}
                   <div
                     className="perspective-1000 cursor-pointer"
                     onClick={() => setPassFlipped((f) => !f)}
                     onMouseMove={(e) => {
                       const rect = e.currentTarget.getBoundingClientRect();
                       const x =
-                        ((e.clientY - rect.top) / rect.height - 0.5) * -12;
+                        ((e.clientY - rect.top) / rect.height - 0.5) * -10;
                       const y =
-                        ((e.clientX - rect.left) / rect.width - 0.5) * 12;
+                        ((e.clientX - rect.left) / rect.width - 0.5) * 10;
                       setTilt({ x, y });
                     }}
                     onMouseLeave={() => setTilt({ x: 0, y: 0 })}
                   >
                     <div
-                      className={`preserve-3d relative h-44 w-full transition-transform duration-500 ${
+                      className={`preserve-3d relative h-48 w-full transition-transform duration-500 ${
                         passFlipped ? "rotate-y-180" : ""
                       }`}
                       style={
@@ -1827,37 +1946,51 @@ function AthleteWorkspacePage({
                       }
                     >
                       {/* Front of Pass */}
-                      <div className="backface-hidden absolute inset-0 flex flex-col justify-between border border-[#7CC4FA]/50 bg-gradient-to-br from-[#E5F3FF] via-[#9DCBF0] to-[#546B96] p-5 text-[#0F172A]">
+                      <div className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#7CC4FA]/50 bg-gradient-to-br from-[#E5F3FF] via-[#9DCBF0] to-[#546B96] p-5 text-[#0F172A]">
                         <div className="flex items-center justify-between">
                           <span className="font-display text-xs font-extrabold uppercase tracking-widest text-[#163554]">
                             ATHLETE PASS
                           </span>
                           <ShieldCheck className="h-5 w-5 text-[#163554]" />
                         </div>
-                        <div className="flex items-end justify-between">
-                          <div className="flex items-center gap-3">
-                            <Image
-                              src="/marcus-vance.svg"
-                              alt=""
-                              width={48}
-                              height={48}
-                              className="h-12 w-12 rounded-full border border-white/70 object-cover"
-                            />
-                            <div>
-                              <p className="font-display text-lg font-extrabold text-[#0F172A]">
-                                MARCUS VANCE
+
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex min-w-0 items-center gap-3">
+                            {dossierPhoto ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={dossierPhoto}
+                                alt=""
+                                className="h-12 w-12 shrink-0 rounded-full border border-white/80 object-cover object-top"
+                              />
+                            ) : (
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-white/80 bg-[#0F172A] font-display text-sm font-extrabold text-white">
+                                {dossierName
+                                  .split(" ")
+                                  .map((w) => w[0])
+                                  .join("")
+                                  .slice(0, 2)
+                                  .toUpperCase()}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="truncate font-display text-base font-extrabold text-[#0F172A]">
+                                {dossierName.toUpperCase()}
                               </p>
-                              <p className="tabular-nums text-[10px] font-semibold text-[#29425D]">
-                                COMBINE ID: AN-2026-904 / CLICK TO FLIP
+                              <p className="tabular-nums text-[10px] font-bold text-[#1E3A5F]">
+                                ID: AN-2026-904
+                              </p>
+                              <p className="text-[10px] font-medium text-[#29425D]">
+                                Click card to flip
                               </p>
                             </div>
                           </div>
-                          <QrCode className="h-10 w-10 text-[#0F172A]" />
+                          <QrCode className="h-11 w-11 shrink-0 text-[#0F172A]" />
                         </div>
                       </div>
 
                       {/* Back of Pass */}
-                      <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center border border-[#7CC4FA]/50 bg-gradient-to-br from-[#E5F3FF] to-[#718EBB] p-5 text-center">
+                      <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-[#7CC4FA]/50 bg-gradient-to-br from-[#E5F3FF] to-[#718EBB] p-5 text-center">
                         <QrCode className="h-16 w-16 text-[#0F172A]" />
                         <p className="mt-2 font-display text-xs font-bold text-[#0F172A]">
                           VERIFIED FIBA / EUROLEAGUE DOSSIER
@@ -1870,37 +2003,162 @@ function AthleteWorkspacePage({
                   </div>
 
                   {/* Career Timeline & Verification */}
-                  <div className="bg-[var(--bg-surface)] p-5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                      CAREER TIMELINE
-                    </p>
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                        CAREER TIMELINE
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setEditDossierOpen(true)}
+                        className="text-[10px] font-bold text-[var(--accent-strong)] hover:underline"
+                      >
+                        {isKa ? "+ გუნდის დამატება" : "+ Add Team"}
+                      </button>
+                    </div>
                     <div className="mt-3 space-y-3 text-xs">
-                      <div className="border-l-2 border-[var(--accent-strong)] pl-3">
-                        <p className="font-display font-bold text-[var(--text-primary)]">
-                          2024–2026 / BC Hamburg Tigers
-                        </p>
-                        <p className="tabular-nums text-[var(--text-secondary)]">
-                          Pro B Germany / 21.4 PPG, 8.7 RPG
-                        </p>
-                      </div>
-                      <div className="border-l-2 border-[var(--border-subtle)] pl-3">
-                        <p className="font-display font-bold text-[var(--text-primary)]">
-                          2023–2024 / Virginia Tech
-                        </p>
-                        <p className="tabular-nums text-[var(--text-secondary)]">
-                          NCAA D1 / 14.8 PPG, 6.2 RPG
-                        </p>
-                      </div>
+                      {careerHistory.map((item, idx) => (
+                        <div
+                          key={`${item.team}-${idx}`}
+                          className={`border-l-2 pl-3 ${
+                            idx === 0
+                              ? "border-[var(--accent-strong)]"
+                              : "border-[var(--border-subtle)]"
+                          }`}
+                        >
+                          <p className="font-display font-bold text-[var(--text-primary)]">
+                            {item.years} · {item.team}
+                          </p>
+                          <p className="tabular-nums text-[var(--text-secondary)]">
+                            {item.league}
+                            {item.stats ? ` · ${item.stats}` : ""}
+                          </p>
+                        </div>
+                      ))}
                     </div>
 
                     <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                         VERIFICATION &amp; SCOUT ACTIVITY
                       </p>
-                      <p className="mt-1.5 text-xs text-[var(--accent-strong)]">
+                      <p className="mt-1.5 text-xs font-medium text-[var(--accent-strong)]">
                         ✓ Verified by 4 EuroLeague Scouts this week
                       </p>
                     </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Balanced Bottom Row: Game-by-Game Scoring Bar Chart */}
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                      GAME-BY-GAME PERFORMANCE
+                    </p>
+                    <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
+                      {isKa ? "ბოლო 8 მატჩის ქულები (PTS)" : "Last 8 Games Scoring (PTS)"}
+                    </h3>
+                  </div>
+                  <span className="tabular-nums rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent-strong)]">
+                    AVG {dossierStats.ppg} PPG
+                  </span>
+                </div>
+                <div className="mt-4 flex h-36 items-end gap-3">
+                  {GAME_BARS.map((pts, idx) => (
+                    <div
+                      key={idx}
+                      className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                    >
+                      <span className="tabular-nums text-[11px] font-bold text-[var(--text-primary)]">
+                        {pts}
+                      </span>
+                      <div className="flex h-full w-full max-w-[44px] items-end overflow-hidden rounded-lg bg-[var(--bg-subtle)] p-0.5">
+                        <div
+                          className="w-full rounded-md bg-gradient-to-t from-[#2574C7] to-[#6EB9F7] transition-all"
+                          style={{ height: `${(pts / 30) * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                        G{idx + 1}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Extended Shooting Splits & Career Progression Table */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                    {isKa ? "დამატებითი სტატისტიკა" : "ADVANCED & SHOOTING SPLITS"}
+                  </p>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    {[
+                      { label: "3P%", val: "39.8%" },
+                      { label: "FT%", val: "84.1%" },
+                      { label: "BPG", val: "1.1" },
+                      { label: "MPG", val: "31.4" },
+                      { label: "EFF", val: "23.6" },
+                      { label: "TOV", val: "2.1" },
+                    ].map((s) => (
+                      <div
+                        key={s.label}
+                        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2.5 text-center"
+                      >
+                        <p className="tabular-nums font-display text-sm font-extrabold text-[var(--text-primary)]">
+                          {s.val}
+                        </p>
+                        <p className="text-[10px] font-bold text-[var(--text-secondary)]">
+                          {s.label}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-7">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                      {isKa ? "კარიერული ზრდა და გუნდები" : "CAREER PROGRESSION"}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setEditDossierOpen(true)}
+                      className="text-[11px] font-bold text-[var(--accent-strong)] hover:underline"
+                    >
+                      {isKa ? "რედაქტირება" : "Edit"}
+                    </button>
+                  </div>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                          <th className="py-2 font-semibold">{isKa ? "წლები" : "Season"}</th>
+                          <th className="py-2 font-semibold">{isKa ? "გუნდი" : "Team"}</th>
+                          <th className="py-2 font-semibold">{isKa ? "ლიგა" : "League"}</th>
+                          <th className="py-2 text-right font-semibold">{isKa ? "სტატისტიკა" : "Stats"}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-subtle)]">
+                        {careerHistory.map((row, idx) => (
+                          <tr key={`${row.team}-${idx}`}>
+                            <td className="tabular-nums py-2.5 text-[var(--text-secondary)]">
+                              {row.years}
+                            </td>
+                            <td className="py-2.5 font-display font-bold text-[var(--text-primary)]">
+                              {row.team}
+                            </td>
+                            <td className="py-2.5 text-[var(--text-secondary)]">
+                              {row.league || "—"}
+                            </td>
+                            <td className="tabular-nums py-2.5 text-right font-semibold text-[var(--accent-strong)]">
+                              {row.stats || "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               </div>
@@ -1929,13 +2187,23 @@ function AthleteWorkspacePage({
                   cm / EU (Latvia) / USA
                 </p>
               </div>
-              <Image
-                src="/marcus-vance.svg"
-                alt="Marcus Vance portrait"
-                width={64}
-                height={64}
-                className="h-16 w-16 rounded-lg border border-slate-200 object-cover"
-              />
+              {dossierPhoto ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={dossierPhoto}
+                  alt={dossierName}
+                  className="h-16 w-16 rounded-lg border border-slate-200 object-cover object-top"
+                />
+              ) : (
+                <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-slate-200 bg-[#0F172A] font-display text-lg font-extrabold text-white">
+                  {dossierName
+                    .split(" ")
+                    .map((w) => w[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setPdfModalOpen(false)}
@@ -1972,23 +2240,33 @@ function AthleteWorkspacePage({
                 </div>
 
                 {/* Game-by-Game Points Bar Chart */}
-                <div className="rounded-xl border border-slate-200 bg-[#F5F7FA] p-3.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                    LAST 8 GAMES SCORING (PTS)
-                  </p>
-                  <div className="mt-3 flex h-24 items-end gap-2">
+                <div className="rounded-xl border border-slate-200 bg-[#F5F7FA] p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                      LAST 8 GAMES SCORING (PTS)
+                    </p>
+                    <span className="tabular-nums rounded-full bg-[#E5F3FF] px-2 py-0.5 text-[10px] font-bold text-[#2574C7]">
+                      AVG {dossierStats.ppg}
+                    </span>
+                  </div>
+                  <div className="mt-3 flex h-28 items-end gap-2">
                     {GAME_BARS.map((pts, idx) => (
                       <div
                         key={idx}
-                        className="flex flex-1 flex-col items-center gap-1"
+                        className="flex h-full flex-1 flex-col items-center justify-end gap-1"
                       >
-                        <span className="tabular-nums text-[9px] font-bold text-[#0F172A]">
+                        <span className="tabular-nums text-[10px] font-bold text-[#0F172A]">
                           {pts}
                         </span>
-                        <div
-                          className="w-full rounded-t bg-[var(--accent-strong)]"
-                          style={{ height: `${(pts / 30) * 100}%` }}
-                        />
+                        <div className="flex h-full w-full items-end overflow-hidden rounded-md bg-slate-200/70">
+                          <div
+                            className="w-full rounded-t-md bg-gradient-to-t from-[#2574C7] to-[#6EB9F7]"
+                            style={{ height: `${(pts / 30) * 100}%` }}
+                          />
+                        </div>
+                        <span className="text-[9px] font-semibold text-[#64748B]">
+                          G{idx + 1}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -1996,10 +2274,15 @@ function AthleteWorkspacePage({
 
                 <div className="rounded-xl border border-slate-200 p-3.5 text-xs">
                   <p className="font-display font-bold">Career Timeline</p>
-                  <p className="mt-1 text-[#64748B]">
-                    2024–2026: BC Hamburg Tigers (Pro B Germany) / 2023–2024:
-                    Virginia Tech (NCAA D1)
-                  </p>
+                  <div className="mt-1.5 space-y-1 text-[#64748B]">
+                    {careerHistory.map((item, idx) => (
+                      <p key={`${item.team}-${idx}`}>
+                        {item.years}: <strong className="text-[#0F172A]">{item.team}</strong>
+                        {item.league ? ` (${item.league})` : ""}
+                        {item.stats ? ` — ${item.stats}` : ""}
+                      </p>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -2037,6 +2320,249 @@ function AthleteWorkspacePage({
                 <Printer className="h-3.5 w-3.5" />
                 {isKa ? "გადმოწერა (PDF)" : "Download / Print PDF"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Dossier Modal */}
+      {editDossierOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#090B10]/70 p-4">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-[var(--text-primary)]">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+              <h3 className="font-display text-lg font-extrabold">
+                {isKa ? "დოსიეს რედაქტირება" : "Edit Athlete Dossier"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditDossierOpen(false)}
+                aria-label="Close edit modal"
+                className="rounded-lg p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="font-semibold text-[var(--text-secondary)]">
+                    Name
+                  </span>
+                  <input
+                    value={dossierName}
+                    onChange={(e) => setDossierName(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-sm outline-none"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-semibold text-[var(--text-secondary)]">
+                    Position
+                  </span>
+                  <input
+                    value={dossierPosition}
+                    onChange={(e) => setDossierPosition(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-sm outline-none"
+                  />
+                </label>
+              </div>
+              <label className="block space-y-1">
+                <span className="font-semibold text-[var(--text-secondary)]">
+                  Profile Photo URL
+                </span>
+                <input
+                  value={dossierPhoto}
+                  onChange={(e) => setDossierPhoto(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-sm outline-none"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="font-semibold text-[var(--text-secondary)]">
+                    Height
+                  </span>
+                  <input
+                    value={dossierHeight}
+                    onChange={(e) => setDossierHeight(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-sm outline-none"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-semibold text-[var(--text-secondary)]">
+                    Weight
+                  </span>
+                  <input
+                    value={dossierWeight}
+                    onChange={(e) => setDossierWeight(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-sm outline-none"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-semibold text-[var(--text-secondary)]">
+                    Wingspan
+                  </span>
+                  <input
+                    value={dossierWingspan}
+                    onChange={(e) => setDossierWingspan(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-sm outline-none"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-semibold text-[var(--text-secondary)]">
+                    Passport
+                  </span>
+                  <input
+                    value={dossierPassport}
+                    onChange={(e) => setDossierPassport(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-sm outline-none"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-5 gap-2 pt-1">
+                {(["ppg", "rpg", "apg", "spg", "fg"] as const).map((k) => (
+                  <label key={k} className="space-y-1 text-center">
+                    <span className="font-bold uppercase text-[var(--text-secondary)]">
+                      {k === "fg" ? "FG%" : k}
+                    </span>
+                    <input
+                      value={dossierStats[k]}
+                      onChange={(e) =>
+                        setDossierStats((prev) => ({
+                          ...prev,
+                          [k]: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1.5 text-center text-xs font-bold outline-none"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              {/* Automatic Stats Extraction from Photo */}
+              <div className="rounded-xl border border-dashed border-[var(--accent-strong)]/50 bg-[var(--accent-soft)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                      {isKa
+                        ? "ფოტოდან სტატისტიკის ამოწერა (AI)"
+                        : "Import Stats from Photo (AI)"}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      {isKa
+                        ? "ატვირთე სქრინშოტი — ავტომატურად შეივსება ქულები და გუნდები"
+                        : "Upload a box score or profile screenshot"}
+                    </p>
+                  </div>
+                  <label className="button-primary cursor-pointer rounded-lg px-3 py-1.5 text-[11px] font-bold">
+                    {extractingStats
+                      ? isKa
+                        ? "მუშავდება..."
+                        : "Scanning..."
+                      : isKa
+                        ? "ფოტოს ატვირთვა"
+                        : "Upload Photo"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={extractingStats}
+                      onChange={(e) =>
+                        handleExtractStatsFromPhoto(e.target.files?.[0])
+                      }
+                    />
+                  </label>
+                </div>
+                {extractNotice && (
+                  <p className="mt-2 text-[11px] font-medium text-[var(--text-primary)]">
+                    {extractNotice}
+                  </p>
+                )}
+              </div>
+
+              {/* Career History Editor */}
+              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                    {isKa ? "კარიერული ზრდა / გუნდები" : "Career History"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCareerHistory((prev) => [
+                        ...prev,
+                        { years: "2022–2023", team: "", league: "", stats: "" },
+                      ])
+                    }
+                    className="font-bold text-[var(--accent-strong)] hover:underline"
+                  >
+                    {isKa ? "+ დამატება" : "+ Add Team"}
+                  </button>
+                </div>
+                {careerHistory.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-12 items-center gap-1.5"
+                  >
+                    <input
+                      value={item.years}
+                      onChange={(e) =>
+                        setCareerHistory((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, years: e.target.value } : row
+                          )
+                        )
+                      }
+                      placeholder="2024–2026"
+                      className="col-span-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[11px] outline-none"
+                    />
+                    <input
+                      value={item.team}
+                      onChange={(e) =>
+                        setCareerHistory((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, team: e.target.value } : row
+                          )
+                        )
+                      }
+                      placeholder={isKa ? "გუნდი" : "Team"}
+                      className="col-span-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[11px] outline-none"
+                    />
+                    <input
+                      value={item.stats}
+                      onChange={(e) =>
+                        setCareerHistory((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, stats: e.target.value } : row
+                          )
+                        )
+                      }
+                      placeholder="PPG / RPG"
+                      className="col-span-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[11px] outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCareerHistory((prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                      aria-label="Remove team"
+                      className="col-span-1 flex items-center justify-center text-[var(--text-secondary)] hover:text-red-500"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setEditDossierOpen(false)}
+                  className="button-primary rounded-xl px-5 py-2 font-display text-xs font-bold"
+                >
+                  {isKa ? "შენახვა" : "Save"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

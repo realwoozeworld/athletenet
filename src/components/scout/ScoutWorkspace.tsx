@@ -783,7 +783,7 @@ export function ScoutWorkspace({
                     </td>
                     <td className="px-4 py-3.5">
                       <span
-                        className={`rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide ${
+                        className={`inline-flex items-center whitespace-nowrap rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide ${
                           person.status?.toLowerCase().includes("open")
                             ? "text-[var(--text-primary)]"
                             : "text-[var(--text-secondary)]"
